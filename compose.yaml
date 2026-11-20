@@ -1,0 +1,201 @@
+name: private-tor-network
+
+x-tor-node: &tor-node
+  image: testing-tor
+  restart: unless-stopped
+  entrypoint: ["/bin/bash"]
+  command:
+    - -lc
+    - |
+      mkdir -p /var/lib/tor/.tor
+      ln -sf /var/lib/tor/.tor/bootstrapped /bootstrapped
+      exec /opt/entrypoint.sh
+
+services:
+  auth1:
+    <<: *tor-node
+    environment:
+      ROLE: da
+      NICK: auth1
+    volumes:
+      - auth1-data:/var/lib/tor/.tor
+      - auth1-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.10
+
+  auth2:
+    <<: *tor-node
+    environment:
+      ROLE: da
+      NICK: auth2
+    volumes:
+      - auth2-data:/var/lib/tor/.tor
+      - auth2-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.11
+
+  auth3:
+    <<: *tor-node
+    environment:
+      ROLE: da
+      NICK: auth3
+    volumes:
+      - auth3-data:/var/lib/tor/.tor
+      - auth3-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.12
+
+  relay1:
+    <<: *tor-node
+    environment:
+      ROLE: relay
+      NICK: relay1
+    volumes:
+      - relay1-data:/var/lib/tor/.tor
+      - relay1-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.13
+
+  relay2:
+    <<: *tor-node
+    environment:
+      ROLE: relay
+      NICK: relay2
+    volumes:
+      - relay2-data:/var/lib/tor/.tor
+      - relay2-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.14
+
+  relay3:
+    <<: *tor-node
+    environment:
+      ROLE: relay
+      NICK: relay3
+    volumes:
+      - relay3-data:/var/lib/tor/.tor
+      - relay3-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.15
+
+  relay4:
+    <<: *tor-node
+    environment:
+      ROLE: relay
+      NICK: relay4
+    volumes:
+      - relay4-data:/var/lib/tor/.tor
+      - relay4-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.16
+
+  relay5:
+    <<: *tor-node
+    environment:
+      ROLE: relay
+      NICK: relay5
+    volumes:
+      - relay5-data:/var/lib/tor/.tor
+      - relay5-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.17
+
+  relay6:
+    <<: *tor-node
+    environment:
+      ROLE: relay
+      NICK: relay6
+    volumes:
+      - relay6-data:/var/lib/tor/.tor
+      - relay6-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.18
+
+  relay7:
+    <<: *tor-node
+    environment:
+      ROLE: relay
+      NICK: relay7
+    volumes:
+      - relay7-data:/var/lib/tor/.tor
+      - relay7-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.19
+
+  exit1:
+    <<: *tor-node
+    environment:
+      ROLE: exit
+      NICK: exit1
+    volumes:
+      - exit1-data:/var/lib/tor/.tor
+      - exit1-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.20
+
+  exit2:
+    <<: *tor-node
+    environment:
+      ROLE: exit
+      NICK: exit2
+    volumes:
+      - exit2-data:/var/lib/tor/.tor
+      - exit2-config:/etc/tor
+      - tor-status:/status
+    networks:
+      tor-net:
+        ipv4_address: 10.5.0.21
+
+networks:
+  tor-net:
+    external: true
+    name: testing-tor
+
+volumes:
+  tor-status:
+  auth1-data:
+  auth1-config:
+  auth2-data:
+  auth2-config:
+  auth3-data:
+  auth3-config:
+  relay1-data:
+  relay1-config:
+  relay2-data:
+  relay2-config:
+  relay3-data:
+  relay3-config:
+  relay4-data:
+  relay4-config:
+  relay5-data:
+  relay5-config:
+  relay6-data:
+  relay6-config:
+  relay7-data:
+  relay7-config:
+  exit1-data:
+  exit1-config:
+  exit2-data:
+  exit2-config:
