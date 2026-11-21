@@ -12,11 +12,80 @@ TORRC_EXIT=/opt/torrc.exit
 TORRC_CLIENT=/opt/torrc.client
 TORRC_HS=/opt/torrc.hs
 STATUS_AUTHORITIES=/status/dir-authorities
+STATUS_LOCK=${STATUS_AUTHORITIES}.lock
+
+EXPECTED_DA_COUNT=${EXPECTED_DA_COUNT:-1}
+EXPECTED_DA_NICKS=${EXPECTED_DA_NICKS:-}
+BOOTSTRAP_TIMEOUT=${BOOTSTRAP_TIMEOUT:-180}
 
 if [[ -z "${ROLE}" ]]; then
     echo "No role defined, did you set the ROLE environment variable properly?"
     exit 1
 fi
+
+function add_da_to_authorities {
+    local ip_addr
+    local auth_cert_fingerprint
+    local server_fingerprint
+
+    ip_addr=$(ip route get 1.1.1.1 | head -n 1 | cut -d " " -f 7)
+    auth_cert_fingerprint=$(grep "fingerprint" ${KEYS_DIR}/authority_certificate | cut -d " " -f 2)
+    server_fingerprint=$(cat ${TOR_DIR}/fingerprint | cut -d " " -f 2)
+
+    if [[ -z "${ip_addr}" || -z "${auth_cert_fingerprint}" || -z "${server_fingerprint}" ]]; then
+        echo "Unable to build the DirAuthority entry for ${NICK}"
+        exit 1
+    fi
+
+    (
+        set -e
+        exec 9>"${STATUS_LOCK}"
+        flock 9
+
+        # Re-register a previously bootstrapped DA if the shared status volume was recreated.
+        if [[ -f "${STATUS_AUTHORITIES}" ]] && grep -q " ${server_fingerprint}\$" "${STATUS_AUTHORITIES}"; then
+            exit 0
+        fi
+
+        echo "DirAuthority ${NICK} orport=9001 no-v2 v3ident=${auth_cert_fingerprint} ${ip_addr}:80 ${server_fingerprint}" >>"${STATUS_AUTHORITIES}"
+    )
+}
+
+function authorities_ready {
+    local authority_count
+    local nick
+    local -a expected_da_nicks
+
+    if [[ ! -f "${STATUS_AUTHORITIES}" ]]; then
+        return 1
+    fi
+
+    if [[ -n "${EXPECTED_DA_NICKS}" ]]; then
+        IFS=',' read -ra expected_da_nicks <<<"${EXPECTED_DA_NICKS}"
+        for nick in "${expected_da_nicks[@]}"; do
+            if ! grep -q "^DirAuthority ${nick} " "${STATUS_AUTHORITIES}"; then
+                return 1
+            fi
+        done
+        return 0
+    fi
+
+    authority_count=$(sort -u "${STATUS_AUTHORITIES}" | wc -l)
+    (( authority_count >= EXPECTED_DA_COUNT ))
+}
+
+function wait_for_authorities {
+    local deadline=$((SECONDS + BOOTSTRAP_TIMEOUT))
+
+    echo "Waiting for directory authorities..."
+    until authorities_ready; do
+        if (( SECONDS >= deadline )); then
+            echo "Timed out waiting for directory authorities after ${BOOTSTRAP_TIMEOUT} seconds"
+            exit 1
+        fi
+        sleep 1
+    done
+}
 
 function bootstrap {
     # Get the ip address that is attached to the interface linked to the default route
@@ -46,16 +115,10 @@ function bootstrap {
         # must have DirAuthority statements in your torrc file if TestingTorNetwork is set. The value doesn't matter though.
         sudo -u debian-tor tor --list-fingerprint --dirauthority "placeholder 127.0.0.1:80 0000000000000000000000000000000000000000"
 
-        AUTH_CERT_FINGERPRINT=$(grep "fingerprint" ${KEYS_DIR}/authority_certificate | cut -d " " -f 2)
-        SERVER_FINGERPRINT=$(cat ${TOR_DIR}/fingerprint | cut -d " " -f 2)
-
         # Those lines silence some TOR warnings
         touch ${TOR_DIR}/{approved-routers,sr-state}
         chown debian-tor:debian-tor ${TOR_DIR}/{approved-routers,sr-state}
 
-        # The dir-authorities is mounted in all containers of this project. Real DAs are baked in the TOR executable, so to use our own in our
-        # testing network, all torrc files need to have this line (one per DA)
-        echo "DirAuthority ${NICK} orport=9001 no-v2 v3ident=$AUTH_CERT_FINGERPRINT ${IP_ADDR}:80 $SERVER_FINGERPRINT" >>${STATUS_AUTHORITIES}
         ;;
     relay)
         echo "Setting up node as a guard/mid relay"
@@ -104,6 +167,12 @@ function bootstrap {
 if [ ! -f ${BOOTSTRAP_FLAG} ]; then
     bootstrap
 fi
+
+if [[ "${ROLE}" == "da" ]]; then
+    add_da_to_authorities || exit 1
+fi
+
+wait_for_authorities
 
 # Add all the DirAuthority statements to torrc (and ensure no duplicate)
 cat ${STATUS_AUTHORITIES} >>${TORRC}

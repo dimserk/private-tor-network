@@ -265,7 +265,7 @@ def restart_network():
 @network_app.command("delete")
 def delete_network():
     """
-    Delete all containers, empty the docker volume and flush the status file
+    Delete all CLI containers, empty the volume when it is unused and flush the status file
     """
     status = Status.get()
     for container_entry in status:
@@ -274,8 +274,14 @@ def delete_network():
 
     print("[-] Cleaning volume...")
     volume = docker_client.volumes.get("testing-tor")
-    volume.remove()
-    docker_client.volumes.create("testing-tor")
+    try:
+        volume.remove()
+    except docker.errors.APIError as error:
+        if error.response is None or error.response.status_code != 409:
+            raise
+        print("[!] The volume is shared with other containers; leaving it intact.")
+    else:
+        docker_client.volumes.create("testing-tor")
 
     print("[-] Deleting status file...")
     os.remove(STATUS_FILE)

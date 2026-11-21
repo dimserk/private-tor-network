@@ -30,6 +30,43 @@ $ pipenv shell
 $ python cli/main.py --help
 ```
 
+## Docker Compose
+
+The Compose configuration starts a fixed network of 3 directory authorities, 7 guard/middle relays and 2 exit relays. It reuses the `testing-tor` image, network and status volume created during installation, so run `make install` first.
+
+```bash
+# Start every node and wait for the healthchecks
+$ make compose-up
+
+# Check container health or follow the logs
+$ docker compose ps
+$ make compose-logs
+```
+
+Before starting the nodes, a one-shot `prepare` container removes stale records for the Compose authorities while preserving records created by the CLI. Every node then waits until all three Compose directory authorities (`auth1`, `auth2` and `auth3`) have registered in the shared status volume. The authority healthchecks wait for a usable consensus, so startup can take a short while. If an authority cannot be initialized, the other nodes stop waiting after 180 seconds and report an error.
+
+Compose and the CLI share the `testing-tor` status volume, so their directory authorities are visible to both sets of containers. The Compose configuration does not create a client or a hidden service; use the CLI commands in the example below to add them.
+
+```bash
+# Stop Compose containers while preserving their keys and configuration
+$ make compose-down
+
+# Interactively remove Compose containers, volumes and the unused shared status volume
+$ make compose-nuke
+```
+
+If other containers still use the shared status volume, `make compose-nuke` keeps the volume but removes the Compose authority records while preserving CLI records. CLI `network delete` likewise leaves a shared volume intact when Compose containers are using it.
+
+`docker compose down -v` removes the Compose data and configuration volumes, but Docker does not remove the external `testing-tor` status volume. This is safe for the next start: `prepare` removes the old Compose records before new keys are registered. A previously bootstrapped authority can also recreate its status entry if only the status volume was removed.
+
+When upgrading from the first Compose version, its obsolete project status volume can be removed after stopping the containers:
+
+```bash
+$ docker volume rm private-tor-network_tor-status
+```
+
+Only remove this legacy volume if it is no longer needed; the current configuration uses `testing-tor` instead.
+
 ## Complete example
 
 The following will show you how to setup a testing Tor network comprised of 3 directory authorities, 5 mid/guard relays, 3 exit relays, 1 hidden service and 1 client. The client will expose the Tor SOCKSv5 to the host on port 9050 so that we can access the HS using a proxy configuration in the browser (I personally use a browser extension such as FoxyProxy). We will start a simple python http server to act as the HS. 

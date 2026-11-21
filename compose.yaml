@@ -9,9 +9,30 @@ x-tor-node: &tor-node
     - |
       mkdir -p /var/lib/tor/.tor
       ln -sf /var/lib/tor/.tor/bootstrapped /bootstrapped
+      export EXPECTED_DA_COUNT=3
+      export EXPECTED_DA_NICKS=auth1,auth2,auth3
       exec /opt/entrypoint.sh
+  healthcheck:
+    test: ["CMD", "/opt/healthcheck.sh"]
+    interval: 10s
+    timeout: 5s
+    retries: 18
+    start_period: 30s
+  depends_on:
+    prepare:
+      condition: service_completed_successfully
 
 services:
+  prepare:
+    image: testing-tor
+    network_mode: none
+    entrypoint: ["/opt/prepare.sh"]
+    volumes:
+      - tor-status:/status
+      - auth1-data:/auth1:ro
+      - auth2-data:/auth2:ro
+      - auth3-data:/auth3:ro
+
   auth1:
     <<: *tor-node
     environment:
@@ -175,6 +196,8 @@ networks:
 
 volumes:
   tor-status:
+    external: true
+    name: testing-tor
   auth1-data:
   auth1-config:
   auth2-data:
