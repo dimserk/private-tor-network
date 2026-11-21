@@ -1,6 +1,6 @@
 SHELL := /usr/bin/env bash
 
-.PHONY: install install-dev lock-requirements lint nuke compose-up compose-logs compose-down compose-nuke
+.PHONY: install install-dev lock-requirements lint nuke compose-up compose-logs compose-down compose-nuke print-config
 
 NO_OUT := > /dev/null 2>&1
 NO_FAILURE := || true
@@ -12,6 +12,7 @@ STATUS_FILE := $(CLI_DIR)/status.json
 
 # If for some reason you don't like 10.5.0.0/16, you can change it here
 TOR_SUBNET := 10.5.0.0/16
+SERVER_IP ?= 127.0.0.1
 
 install:
 	@pipenv install
@@ -60,3 +61,29 @@ compose-nuke:
 	if docker volume inspect testing-tor >/dev/null 2>&1; then \
 		docker volume rm testing-tor; \
 	fi
+
+print-config:
+	@docker run --rm --network none --volume testing-tor:/status:ro --entrypoint awk testing-tor \
+		-v address="$(SERVER_IP)" ' \
+		BEGIN { \
+			print "directoryAuthorities = ["; \
+		} \
+		/^DirAuthority / { \
+			if (count++) print "    },"; \
+			or_port = $$3; \
+			sub(/^orport=/, "", or_port); \
+			v3_ident = $$5; \
+			sub(/^v3ident=/, "", v3_ident); \
+			split($$6, endpoint, ":"); \
+			print "    {"; \
+			printf "        nickname = \"%s\"\n", $$2; \
+			printf "        orPort = %s\n", or_port; \
+			printf "        v3Ident = \"%s\"\n", v3_ident; \
+			printf "        dirPort = %s\n", endpoint[2]; \
+			printf "        relayFingerprint = \"%s\"\n", $$NF; \
+			printf "        address = \"%s\"\n", address; \
+		} \
+		END { \
+			if (count) print "    }"; \
+			print "]"; \
+		}' /status/dir-authorities
