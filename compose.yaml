@@ -1,17 +1,36 @@
 name: private-tor-network
 
+x-authority-addresses: &authority-addresses
+  auth1: &auth1-ip "${TOR_IP_PREFIX:-10.5.0}.10"
+  auth2: &auth2-ip "${TOR_IP_PREFIX:-10.5.0}.11"
+  auth3: &auth3-ip "${TOR_IP_PREFIX:-10.5.0}.12"
+
 x-tor-node: &tor-node
-  image: testing-tor
+  image: ${TOR_IMAGE:-testing-tor}
   restart: unless-stopped
-  entrypoint: ["/bin/bash"]
-  command:
-    - -lc
-    - |
-      mkdir -p /var/lib/tor/.tor
-      ln -sf /var/lib/tor/.tor/bootstrapped /bootstrapped
-      exec /opt/entrypoint.sh
+  entrypoint: ["/bin/bash", "/opt/compose-entrypoint.sh"]
+  depends_on:
+    prepare-authorities:
+      condition: service_completed_successfully
+  healthcheck:
+    test: ["CMD", "/bin/bash", "/opt/compose-healthcheck.sh"]
+    interval: 5s
+    timeout: 4s
+    start_period: 10m
+    retries: 3
 
 services:
+  prepare-authorities:
+    image: ${TOR_IMAGE:-testing-tor}
+    entrypoint: ["/bin/bash", "/opt/prepare-authorities.sh"]
+    network_mode: none
+    environment: *authority-addresses
+    volumes:
+      - auth1-data:/authorities/auth1
+      - auth2-data:/authorities/auth2
+      - auth3-data:/authorities/auth3
+      - tor-status:/status
+
   auth1:
     <<: *tor-node
     environment:
@@ -20,10 +39,10 @@ services:
     volumes:
       - auth1-data:/var/lib/tor/.tor
       - auth1-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.10
+        ipv4_address: *auth1-ip
 
   auth2:
     <<: *tor-node
@@ -33,10 +52,10 @@ services:
     volumes:
       - auth2-data:/var/lib/tor/.tor
       - auth2-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.11
+        ipv4_address: *auth2-ip
 
   auth3:
     <<: *tor-node
@@ -46,10 +65,10 @@ services:
     volumes:
       - auth3-data:/var/lib/tor/.tor
       - auth3-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.12
+        ipv4_address: *auth3-ip
 
   relay1:
     <<: *tor-node
@@ -59,10 +78,10 @@ services:
     volumes:
       - relay1-data:/var/lib/tor/.tor
       - relay1-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.13
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.13
 
   relay2:
     <<: *tor-node
@@ -72,10 +91,10 @@ services:
     volumes:
       - relay2-data:/var/lib/tor/.tor
       - relay2-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.14
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.14
 
   relay3:
     <<: *tor-node
@@ -85,10 +104,10 @@ services:
     volumes:
       - relay3-data:/var/lib/tor/.tor
       - relay3-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.15
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.15
 
   relay4:
     <<: *tor-node
@@ -98,10 +117,10 @@ services:
     volumes:
       - relay4-data:/var/lib/tor/.tor
       - relay4-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.16
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.16
 
   relay5:
     <<: *tor-node
@@ -111,10 +130,10 @@ services:
     volumes:
       - relay5-data:/var/lib/tor/.tor
       - relay5-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.17
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.17
 
   relay6:
     <<: *tor-node
@@ -124,10 +143,10 @@ services:
     volumes:
       - relay6-data:/var/lib/tor/.tor
       - relay6-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.18
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.18
 
   relay7:
     <<: *tor-node
@@ -137,10 +156,10 @@ services:
     volumes:
       - relay7-data:/var/lib/tor/.tor
       - relay7-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.19
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.19
 
   exit1:
     <<: *tor-node
@@ -150,10 +169,10 @@ services:
     volumes:
       - exit1-data:/var/lib/tor/.tor
       - exit1-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.20
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.20
 
   exit2:
     <<: *tor-node
@@ -163,15 +182,15 @@ services:
     volumes:
       - exit2-data:/var/lib/tor/.tor
       - exit2-config:/etc/tor
-      - tor-status:/status
+      - tor-status:/status:ro
     networks:
       tor-net:
-        ipv4_address: 10.5.0.21
+        ipv4_address: ${TOR_IP_PREFIX:-10.5.0}.21
 
 networks:
   tor-net:
     external: true
-    name: testing-tor
+    name: ${TOR_NETWORK:-testing-tor}
 
 volumes:
   tor-status:
