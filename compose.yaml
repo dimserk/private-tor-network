@@ -6,7 +6,8 @@ x-authority-addresses: &authority-addresses
   auth3: &auth3-ip "${TOR_IP_PREFIX:-10.5.0}.12"
 
 x-tor-node: &tor-node
-  image: ${TOR_IMAGE:-testing-tor}
+  image: &tor-image ${TOR_IMAGE:-testing-tor}
+  pull_policy: never
   restart: unless-stopped
   entrypoint: ["/bin/bash", "/opt/compose-entrypoint.sh"]
   depends_on:
@@ -21,7 +22,11 @@ x-tor-node: &tor-node
 
 services:
   prepare-authorities:
-    image: ${TOR_IMAGE:-testing-tor}
+    image: *tor-image
+    build:
+      context: ./docker
+      provenance: false
+    pull_policy: build
     entrypoint: ["/bin/bash", "/opt/prepare-authorities.sh"]
     network_mode: none
     environment: *authority-addresses
@@ -36,6 +41,9 @@ services:
     environment:
       ROLE: da
       NICK: auth1
+    ports:
+      - "${TOR_HOST_IP:-127.0.0.1}:10000:9001"
+      - "${TOR_HOST_IP:-127.0.0.1}:10001:80"
     volumes:
       - auth1-data:/var/lib/tor/.tor
       - auth1-config:/etc/tor
@@ -49,6 +57,9 @@ services:
     environment:
       ROLE: da
       NICK: auth2
+    ports:
+      - "${TOR_HOST_IP:-127.0.0.1}:10002:9001"
+      - "${TOR_HOST_IP:-127.0.0.1}:10003:80"
     volumes:
       - auth2-data:/var/lib/tor/.tor
       - auth2-config:/etc/tor
@@ -62,6 +73,9 @@ services:
     environment:
       ROLE: da
       NICK: auth3
+    ports:
+      - "${TOR_HOST_IP:-127.0.0.1}:10004:9001"
+      - "${TOR_HOST_IP:-127.0.0.1}:10005:80"
     volumes:
       - auth3-data:/var/lib/tor/.tor
       - auth3-config:/etc/tor

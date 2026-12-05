@@ -1,6 +1,18 @@
 # Testing Tor network
 CLI tool to setup a testing Tor network with Docker
 
+## Запуск через Docker Compose
+
+Нужен Docker Compose 2.39.0 или новее. Стенд состоит из трёх авторитетов, семи реле и двух выходных узлов.
+
+- `make up` запускает стенд и ждёт свежего консенсуса у авторитетов и bootstrap 100% у всех 12 узлов. Политика в `compose.yaml` управляет сборкой общего образа и пересозданием контейнеров при его изменении.
+- `make rebuild` вручную собирает образ через Compose. Следующий `make up` применит новый образ.
+- `make down` удаляет контейнеры и сохраняет тома.
+
+Между перезапусками и после `make down` в томах сохраняются данные Tor, ключи и сертификаты авторитетов. Отпечатки узлов остаются прежними. При запуске `torrc` формируется заново из шаблонов и сохранённых идентификаторов. Команда `docker compose down -v` удаляет эти тома.
+
+Внутренние ORPort и DirPort авторитетов — `9001` и `80`. На хосте им соответствуют пары `10000/10001` для `auth1`, `10002/10003` для `auth2` и `10004/10005` для `auth3`. По умолчанию порты привязаны к `127.0.0.1`. Адрес сетевого интерфейса хоста можно задать через `TOR_HOST_IP`. На запущенном стенде `make config` выводит блок `directoryAuthorities` с адресом и опубликованными портами для `seed-node-app`.
+
 ## Why
 
 This repository was created out of curiosity about the Tor (The Onion Router) network. The goal was to understand how to manually setup a working testing network in a Docker environment and to experiment with different node configurations. The required knowledge to achieve this is spread thinly across the web and there are very few (if any) up to date example of how to do this. 

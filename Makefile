@@ -16,7 +16,7 @@ WAIT_TIMEOUT ?= 600
 
 export TOR_NETWORK TOR_IP_PREFIX TOR_IMAGE
 
-.PHONY: install install-dev lock-requirements lint nuke up down rebuild print-config
+.PHONY: install install-dev lock-requirements lint nuke up down rebuild config print-config
 
 install:
 	@pipenv install
@@ -24,15 +24,26 @@ install:
 	@docker volume create testing-tor $(NO_OUT)
 	@docker network create testing-tor --subnet $(TOR_SUBNET) $(NO_OUT) $(NO_FAILURE)
 
-up: rebuild
+up:
 	@docker network inspect "$(TOR_NETWORK)" $(NO_OUT) || docker network create --subnet "$(TOR_SUBNET)" "$(TOR_NETWORK)"
-	@docker compose up --pull never --wait --wait-timeout "$(WAIT_TIMEOUT)"
+	@docker compose up --wait --wait-timeout "$(WAIT_TIMEOUT)"
 
 down:
 	@docker compose down
 
 rebuild:
-	@docker build -t "$(TOR_IMAGE)" "$(DOCKER_DIR)"
+	@docker compose build prepare-authorities
+
+config:
+	@set -euo pipefail; \
+	{ \
+		docker compose exec -T auth1 cat /status/dir-authorities; \
+		for node in auth1 auth2 auth3; do \
+			or_endpoint=$$(docker compose port "$$node" 9001); \
+			dir_endpoint=$$(docker compose port "$$node" 80); \
+			printf 'HostPorts %s %s %s\n' "$$node" "$$or_endpoint" "$$dir_endpoint"; \
+		done; \
+	} | awk -v published=1 -f $(DOCKER_DIR)/print-config.awk
 
 print-config:
 	@docker compose exec -T auth1 awk -f - /status/dir-authorities < $(DOCKER_DIR)/print-config.awk
