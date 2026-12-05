@@ -26,7 +26,7 @@ install:
 
 up:
 	@docker network inspect "$(TOR_NETWORK)" $(NO_OUT) || docker network create --subnet "$(TOR_SUBNET)" "$(TOR_NETWORK)"
-	@docker compose up --wait --wait-timeout "$(WAIT_TIMEOUT)"
+	@docker compose up -d --wait --wait-timeout "$(WAIT_TIMEOUT)"
 
 down:
 	@docker compose down
